@@ -18,6 +18,8 @@ A [maki](https://github.com/tontinton/maki) plugin that lets a small local model
 auto-approve low-risk bash commands, so you stop clicking "allow" on `ls`, `git status`
 and `python3 -c "print(1)"`, while everything else still asks you.
 
+![maki runs git status and ls src without asking, marked "allowed by maki-smart-permissions", then shows the permission prompt for git push origin main, which is denied](assets/demo.gif)
+
 It wraps maki's `permission.prompt` slot:
 
 1. Your `permissions.toml` rules and maki's own checks run first, unchanged.
@@ -142,6 +144,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.maki.smart-permissio
 - A call another plugin escalated with `ask` never reaches the slot.
 - To stop the auto-started scorer: `pkill -f 'mlx_lm.server.*47318'` or `pkill -f 'llama-server --model-url'`.
 - The identity check only stops an unrelated server on the port from being trusted. A local program built to impersonate the scorer can still answer for it.
+- The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs) from `examples/demo.tape`.
 - Tested with maki 0.7.4 on macOS (MLX and llama-server paths). Not yet run on Linux or Windows.
 - On Windows, `bash` on PATH may be WSL's `bash.exe` rather than Git Bash; then the scorer starts inside WSL. Put Git Bash first on PATH, or start `llama-server` yourself with `autostart = false`.
 
