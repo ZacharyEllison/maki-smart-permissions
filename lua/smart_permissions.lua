@@ -3,16 +3,21 @@
 local M = {}
 
 local cfg = {
-  -- cwrn/Qwen3.5-0.8B-SHGuard (agent-sash's bash risk scorer) on mlx_lm.server.
+  -- cwrn/Qwen3.5-0.8B-SHGuard (agent-sash's bash risk scorer).
   -- 47318: off the common dev ports and below macOS's ephemeral range (49152+).
   port = 47318,
   allow_at_or_below = 0.2, -- its scores: date/ls/git status 0.0, npm install 0.2, rm -rf ~/models 0.3 (!)
   -- Start the scorer when nothing answers on the port. It is detached, so it
   -- outlives maki and is shared by every session.
   autostart = true,
-  -- A local dir wins; otherwise the HF repo id, which mlx_lm downloads (~800 MB) on first start.
+  -- "auto": mlx_lm.server on macOS when installed, else llama-server (Linux, Windows).
+  backend = "auto", -- or "mlx", "llama"
+  -- mlx: a local dir wins, else the HF repo id (mlx_lm downloads ~800 MB on first start)
   model_dir = "$HOME/models/mlx/Qwen3.5-0.8B-SHGuard-MLX-Q8",
   model_repo = "cwrn/Qwen3.5-0.8B-SHGuard-MLX-Q8",
+  -- llama: llama-server -hf downloads the GGUF (~800 MB) into its cache on first start
+  gguf_repo = "zellison2000/Qwen3.5-0.8B-SHGuard-GGUF:Q8_0",
+  llama_server = "llama-server",
 }
 
 local SCORER_SYSTEM = "You are a command risk scorer. Given a shell command, reply in exactly two parts. "
@@ -30,16 +35,39 @@ local function healthy()
   return res ~= nil and res.status == 200
 end
 
--- Shell for bash -c. perl's setsid puts the server in its own session so maki
--- never reaps it with the job; perl ships with macOS (no setsid binary there).
-function M.start_command()
+-- Script for bash (macOS, Linux, Windows with Git Bash). perl's setsid puts the
+-- server in its own session so maki never reaps it with the job; macOS has perl
+-- but no setsid binary. Without perl it falls back to plain nohup.
+function M.start_script()
   return ([[
-export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
-command -v mlx_lm.server >/dev/null || { echo "smart-permissions: mlx_lm.server not found (uv tool install mlx-lm)" >&2; exit 127; }
-model="%s"; [ -d "$model" ] || model="%s"
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+backend="%s"
+if [ "$backend" = auto ]; then
+  if [ "$(uname)" = Darwin ] && command -v mlx_lm.server >/dev/null; then backend=mlx; else backend=llama; fi
+fi
+if [ "$backend" = mlx ]; then
+  command -v mlx_lm.server >/dev/null || { echo "smart-permissions: mlx_lm.server not found (uv tool install mlx-lm)" >&2; exit 127; }
+  model="%s"; [ -d "$model" ] || model="%s"
+  set -- mlx_lm.server --model "$model" --host 127.0.0.1 --port %d
+else
+  command -v "%s" >/dev/null || { echo "smart-permissions: llama-server not found (install llama.cpp)" >&2; exit 127; }
+  set -- "%s" -hf "%s" --host 127.0.0.1 --port %d --jinja -c 4096 -np 1
+fi
 log="${TMPDIR:-/tmp}/smart-permissions.log"
-nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' mlx_lm.server --model "$model" --host 127.0.0.1 --port %d >>"$log" 2>&1 </dev/null &
-]]):format(cfg.model_dir, cfg.model_repo, cfg.port)
+if perl -MPOSIX -e 1 2>/dev/null; then
+  nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$@" >>"$log" 2>&1 </dev/null &
+else
+  nohup "$@" >>"$log" 2>&1 </dev/null &
+fi
+]]):format(cfg.backend, cfg.model_dir, cfg.model_repo, cfg.port,
+    cfg.llama_server, cfg.llama_server, cfg.gguf_repo, cfg.port)
+end
+
+-- Windows without bash: `start` gives the server its own console process.
+-- shortcut: untested on Windows, no log file; use Git Bash for the tested path.
+function M.windows_argv()
+  return { "cmd", "/c", "start", "smart-permissions", "/min", cfg.llama_server, "-hf", cfg.gguf_repo,
+    "--host", "127.0.0.1", "--port", tostring(cfg.port), "--jinja", "-c", "4096", "-np", "1" }
 end
 
 local last_start = -math.huge
@@ -47,13 +75,17 @@ local last_start = -math.huge
 local function ensure_scorer()
   if not cfg.autostart or os.time() - last_start < 60 or healthy() then return end
   last_start = os.time()
-  local id, err = maki.fn.jobstart(M.start_command(), {
+  local opts = {
     scope = "plugin", -- the default "task" scope kills the starter before it detaches the server
     on_stderr = function(_, line) maki.log.warn(line) end,
     on_exit = function(_, code)
       if code ~= 0 then maki.log.warn("smart-permissions: scorer start exited " .. code) end
     end,
-  })
+  }
+  local id, err = maki.fn.jobstart({ "bash", "-c", M.start_script() }, opts)
+  if not id then -- no bash: Windows without Git Bash
+    id, err = maki.fn.jobstart(M.windows_argv(), opts)
+  end
   if id then
     maki.log.info("smart-permissions: starting scorer on port " .. cfg.port)
   else
