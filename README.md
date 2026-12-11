@@ -44,7 +44,6 @@ That is why the default cutoff here is 0.2 and secret-looking commands skip it.
 
 ```lua
 maki.setup({
-  always_yolo = false,
   net = { allowed_private_hosts = { "127.0.0.1" } },
 })
 
@@ -101,7 +100,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.maki.smart-permissio
 
 ## Notes
 
-- `always_yolo` must be off: YOLO skips the prompt, so the slot never fires.
+- YOLO mode skips this plugin: with no permission prompt, there is nothing for it to answer.
 - A call another plugin escalated with `ask` never reaches the slot.
 - To stop the auto-started scorer: `pkill -f 'mlx_lm.server.*47318'`.
 - Tested with maki 0.7.4.
