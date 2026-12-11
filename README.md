@@ -148,6 +148,10 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.maki.smart-permissio
 - Tested with maki 0.7.4 on macOS (MLX and llama-server paths). Not yet run on Linux or Windows.
 - On Windows, `bash` on PATH may be WSL's `bash.exe` rather than Git Bash; then the scorer starts inside WSL. Put Git Bash first on PATH, or start `llama-server` yourself with `autostart = false`.
 
+## Security
+
+Found a way to get a harmful command auto-allowed? Please report it privately; see [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT
