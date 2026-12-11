@@ -1,0 +1,10 @@
+min_maki_version = "0.7.4"
+
+# Wrapping permission.prompt on bash costs run + session_read + session_write.
+# net reaches the local scorer, and only it.
+[permissions]
+run = true
+net = true
+session_read = true
+session_write = true
+net_hosts = ["127.0.0.1:8081"]

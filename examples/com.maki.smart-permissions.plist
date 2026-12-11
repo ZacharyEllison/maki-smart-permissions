@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Replace YOU with your username. Keeps the scorer running at login (~1 GB RAM). -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.maki.smart-permissions</string>
+  <key>ProgramArguments</key><array>
+    <string>/Users/YOU/.local/bin/mlx_lm.server</string>
+    <string>--model</string><string>/Users/YOU/models/mlx/Qwen3.5-0.8B-SHGuard-MLX-Q8</string>
+    <string>--host</string><string>127.0.0.1</string>
+    <string>--port</string><string>8081</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/smart-permissions.log</string>
+  <key>StandardErrorPath</key><string>/tmp/smart-permissions.log</string>
+</dict></plist>
