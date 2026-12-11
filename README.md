@@ -39,15 +39,8 @@ That is why the default cutoff here is 0.2 and secret-looking commands skip it.
 
 ## Install (macOS, Apple Silicon)
 
-1. Get the scorer running:
-
-```bash
-uv tool install mlx-lm
-hf download cwrn/Qwen3.5-0.8B-SHGuard-MLX-Q8 --local-dir ~/models/mlx/Qwen3.5-0.8B-SHGuard-MLX-Q8
-mlx_lm.server --model ~/models/mlx/Qwen3.5-0.8B-SHGuard-MLX-Q8 --host 127.0.0.1 --port 8081
-```
-
-2. Add the package and allow loopback in `~/.config/maki/init.lua` (see `examples/init.lua`):
+1. Install the server once: `uv tool install mlx-lm`
+2. In `~/.config/maki/init.lua` (see `examples/init.lua`):
 
 ```lua
 maki.setup({
@@ -59,10 +52,20 @@ maki.pack.add({ "https://github.com/ZacharyEllison/maki-smart-permissions" })
 ```
 
 3. Start maki. It shows the install prompt, then a permission prompt for what
-   `plugin.toml` asks: `run`, `session_read` and `session_write` (needed to wrap the bash
-   prompt) and `net`, limited to `127.0.0.1:8081`.
+   `plugin.toml` asks: `run` (wrap the bash prompt, start the scorer),
+   `session_read` and `session_write` (wrap the prompt) and `net`, limited to
+   `127.0.0.1:47318`.
 
-Decisions are logged to `maki.log` as `smart-permissions score …`.
+That's it. On load, if nothing answers on port 47318, the plugin starts
+`mlx_lm.server` detached (it keeps running after maki exits and is shared by every
+session). It uses `~/models/mlx/Qwen3.5-0.8B-SHGuard-MLX-Q8` when that folder
+exists, else the Hugging Face repo id, so the **first start downloads ~800 MB** into
+the HF cache. Bash calls ask as usual until the model has loaded. Server output goes
+to `$TMPDIR/smart-permissions.log`; decisions go to `maki.log` as
+`smart-permissions score …`.
+
+Port 47318 sits off the usual dev-server ports and below macOS's ephemeral range
+(49152+).
 
 ### Options
 
@@ -72,23 +75,24 @@ Declare the package with `load = false` and call `setup` yourself:
 maki.pack.add({ "https://github.com/ZacharyEllison/maki-smart-permissions" }, {
   load = function()
     require("smart_permissions").setup({
-      scorer_url = "http://127.0.0.1:8081/v1/chat/completions",
-      allow_at_or_below = 0.1,
+      allow_at_or_below = 0.1,  -- stricter
+      autostart = false,        -- run the scorer yourself (e.g. launchd, below)
+      model_dir = "$HOME/models/mlx/Qwen3.5-0.8B-SHGuard-MLX-Q8",
     })
   end,
 })
 ```
 
-A different host or port also needs a matching `net_hosts` entry, so fork the
-package or install it by hand and edit `plugin.toml`.
+A different `port` also needs a matching `net_hosts` entry, so fork the package
+or install it by hand and edit `plugin.toml`.
 
-Any OpenAI-compatible server works. The request sends
+Any OpenAI-compatible server on that port works. The request sends
 `chat_template_kwargs.enable_thinking = false`; without it the score lands in the
 reasoning field and the plugin falls back to prompting.
 
-### Keep the scorer running at login
+### Run the scorer with launchd instead
 
-Replace `YOU` in `examples/com.maki.smart-permissions.plist`, then:
+With `autostart = false`, replace `YOU` in `examples/com.maki.smart-permissions.plist`, then:
 
 ```bash
 cp examples/com.maki.smart-permissions.plist ~/Library/LaunchAgents/
@@ -99,6 +103,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.maki.smart-permissio
 
 - `always_yolo` must be off: YOLO skips the prompt, so the slot never fires.
 - A call another plugin escalated with `ask` never reaches the slot.
+- To stop the auto-started scorer: `pkill -f 'mlx_lm.server.*47318'`.
 - Tested with maki 0.7.4.
 
 ## License
