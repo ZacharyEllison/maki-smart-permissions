@@ -90,6 +90,8 @@ if [ "$backend" = mlx ]; then
     py=$(head -1 "$(command -v mlx_lm.server)" | sed 's/^#!//')
     model=$("$py" -c 'import sys; from huggingface_hub import snapshot_download as d; print(d(sys.argv[1], revision=sys.argv[2]))' "%s" "%s") || exit 1
   fi
+  # mlx_lm.server's /v1/models crashes when the HF cache dir is missing
+  mkdir -p "${HF_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}"
   set -- mlx_lm.server --model "$model" --host 127.0.0.1 --port %d
 else
   command -v "%s" >/dev/null || { echo "smart-permissions: llama-server not found (install llama.cpp)" >&2; exit 127; }
