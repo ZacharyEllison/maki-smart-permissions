@@ -44,6 +44,7 @@ That is why the default cutoff here is 0.2 and secret-looking commands skip it.
 
 ```lua
 maki.setup({
+  always_yolo = false, -- YOLO skips this plugin
   net = { allowed_private_hosts = { "127.0.0.1" } },
 })
 
