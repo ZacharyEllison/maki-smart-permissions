@@ -142,6 +142,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.maki.smart-permissio
 
 - YOLO mode skips this plugin: with no permission prompt, there is nothing for it to answer.
 - A call another plugin escalated with `ask` never reaches the slot.
+- Allow rules in `permissions.toml` run before this plugin, so the scorer never sees what they match. A rule for a read-only verb also matches redirects: with `echo *` allowed, `echo x > ~/.zshrc` runs without a prompt (tested on maki 0.7.4; `&&`, `;` and `$( )` are split correctly). Keep `[bash]` allow rules empty and let the scorer judge. Plain reads like `ls` and `cat` score 0.0, and overwriting a dotfile or config scored 0.3, which asks.
 - To stop the auto-started scorer: `pkill -f 'mlx_lm.server.*47318'` or `pkill -f 'llama-server --model-url'`.
 - The identity check only stops an unrelated server on the port from being trusted. A local program built to impersonate the scorer can still answer for it.
 - The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs) from `examples/demo.tape`.
